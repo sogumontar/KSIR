@@ -183,4 +183,37 @@ class LaundryWebsiteTest extends TestCase
             ->assertSee('Clean Lab Official')
             ->assertSee('Spesialis Cuci Sepatu, Tas, Helm & Koper Terbaik');
     }
+
+    public function test_public_tracking_page_displays_operating_hours_and_order_details(): void
+    {
+        $owner = $this->makeOwner();
+
+        LaundryMerchantSetting::create([
+            'user_id'      => $owner->id,
+            'store_name'   => 'Clean Lab',
+            'store_status' => 'open',
+        ]);
+
+        $order = LaundryOrder::create([
+            'user_id'         => $owner->id,
+            'customer_name'   => 'Justin',
+            'customer_phone'  => '0819203102',
+            'payment_status'  => 'unpaid',
+            'delivery_type'   => 'pickup',
+            'status'          => 'pending',
+            'subtotal'        => 50000,
+            'discount_amount' => 0,
+            'total_amount'    => 50000,
+        ]);
+
+        $this->get(route('laundry.public.track', $order->tracking_code))
+            ->assertStatus(200)
+            ->assertSee($order->order_code)
+            ->assertSee('Senin - Sabtu, 10.00 - 19.00 WIB')
+            ->assertSee('Toko Buka')
+            ->assertSee('BELUM LUNAS')
+            ->assertSee('Pesanan Diterima')
+            ->assertSee('https://www.instagram.com/p/DgB9Tsoh8u5/')
+            ->assertSee('https://www.tiktok.com/@clean_lab77');
+    }
 }

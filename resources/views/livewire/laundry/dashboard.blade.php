@@ -153,14 +153,26 @@
             <div class="flex items-center gap-3 bg-white px-4 py-2 rounded-2xl shadow-sm border border-slate-200">
                 <span class="text-xs font-bold text-slate-500 uppercase tracking-wider">Status Toko:</span>
                 <div class="flex bg-slate-100 p-0.5 rounded-xl">
-                    <button wire:click="changeStoreStatus('open')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'open' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <span class="w-2 h-2 rounded-full {{ $storeStatus === 'open' ? 'bg-white' : 'bg-emerald-500' }}"></span> Buka
+                    <button
+                        wire:click="changeStoreStatus('open')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'open' ? 'bg-emerald-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}"
+                        @if($storeStatus === 'open') style="background-color: #059669; color: #ffffff;" @endif
+                    >
+                        <span class="w-2 h-2 rounded-full" style="background-color: {{ $storeStatus === 'open' ? '#ffffff' : '#10b981' }};"></span> Buka
                     </button>
-                    <button wire:click="changeStoreStatus('unattended')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'unattended' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <span class="w-2 h-2 rounded-full {{ $storeStatus === 'unattended' ? 'bg-white' : 'bg-amber-500' }} animate-pulse"></span> Tidak Ada Penjaga
+                    <button
+                        wire:click="changeStoreStatus('unattended')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'unattended' ? 'bg-amber-500 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}"
+                        @if($storeStatus === 'unattended') style="background-color: #f59e0b; color: #ffffff;" @endif
+                    >
+                        <span class="w-2 h-2 rounded-full animate-pulse" style="background-color: {{ $storeStatus === 'unattended' ? '#ffffff' : '#f59e0b' }};"></span> Tidak Ada Penjaga
                     </button>
-                    <button wire:click="changeStoreStatus('closed')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'closed' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}">
-                        <span class="w-2 h-2 rounded-full {{ $storeStatus === 'closed' ? 'bg-white' : 'bg-red-500' }}"></span> Tutup
+                    <button
+                        wire:click="changeStoreStatus('closed')"
+                        class="px-3 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 {{ $storeStatus === 'closed' ? 'bg-red-600 text-white shadow-sm' : 'text-slate-600 hover:text-slate-900' }}"
+                        @if($storeStatus === 'closed') style="background-color: #dc2626; color: #ffffff;" @endif
+                    >
+                        <span class="w-2 h-2 rounded-full" style="background-color: {{ $storeStatus === 'closed' ? '#ffffff' : '#ef4444' }};"></span> Tutup
                     </button>
                 </div>
             </div>

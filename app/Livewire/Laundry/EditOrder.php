@@ -8,6 +8,7 @@ use App\Models\LaundryPromo;
 use App\Models\LaundryService;
 use App\Models\LaundryStoreContributor;
 use App\Models\User;
+use App\Support\LaundryWhatsapp;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Livewire\Attributes\Computed;
@@ -45,6 +46,9 @@ class EditOrder extends Component
 
     /** Whether the logged-in user is the store owner */
     public bool $isOwner = false;
+
+    public ?string $whatsappRedirectUrl = null;
+    public ?string $whatsappRedirectLabel = null;
 
     public function mount($id)
     {
@@ -177,7 +181,15 @@ class EditOrder extends Component
         $this->validate(['orderStatus' => 'required|in:pending,processing,in_progress,ready,completed,cancelled']);
 
         $this->order->update(['status' => $this->orderStatus]);
+        $this->order->refresh();
+        $this->order->load(['items.service', 'promo']);
         session()->flash('message', 'Status order berhasil diperbarui.');
+
+        if ($this->orderStatus === 'ready') {
+            $this->triggerWhatsapp(LaundryWhatsapp::TYPE_READY, 'Kirim Pesan WA: Pesanan Siap Dijemput');
+        } elseif ($this->orderStatus === 'completed') {
+            $this->triggerWhatsapp(LaundryWhatsapp::TYPE_COMPLETED, 'Kirim Pesan WA: Terima Kasih');
+        }
     }
 
     /** Quick payment status update for contributors */
@@ -186,7 +198,31 @@ class EditOrder extends Component
         $this->validate(['paymentStatus' => 'required|in:unpaid,paid']);
 
         $this->order->update(['payment_status' => $this->paymentStatus]);
+        $this->order->refresh();
+        $this->order->load(['items.service', 'promo']);
         session()->flash('message', 'Status pembayaran berhasil diperbarui.');
+
+        if ($this->paymentStatus === 'paid') {
+            $this->triggerWhatsapp(LaundryWhatsapp::TYPE_PAID, 'Kirim Pesan WA: Pembayaran Diterima (LUNAS)');
+        }
+    }
+
+    private function triggerWhatsapp(string $type, string $label): void
+    {
+        $url = LaundryWhatsapp::buildUrl($this->order, $type);
+        if (!$url) {
+            return;
+        }
+
+        $this->whatsappRedirectUrl   = $url;
+        $this->whatsappRedirectLabel = $label;
+        $this->dispatch('open-whatsapp', url: $url);
+    }
+
+    public function dismissWhatsappBanner(): void
+    {
+        $this->whatsappRedirectUrl   = null;
+        $this->whatsappRedirectLabel = null;
     }
 
     public function submit()
@@ -215,6 +251,9 @@ class EditOrder extends Component
         ], [
             'items.*.service_id.required' => 'Please select a service for all items.',
         ]);
+
+        $oldStatus  = $this->order->status;
+        $oldPayment = $this->order->payment_status;
 
         DB::transaction(function () {
             $photoPath = $this->existingPhotoBefore;
@@ -299,6 +338,29 @@ class EditOrder extends Component
                 }
             }
         });
+
+        $this->order->refresh();
+        $this->order->load(['items.service', 'promo']);
+
+        if ($this->order->status === 'completed' && $oldStatus !== 'completed') {
+            $waUrl = LaundryWhatsapp::buildUrl($this->order, LaundryWhatsapp::TYPE_COMPLETED);
+            if ($waUrl) {
+                session()->flash('whatsapp_url', $waUrl);
+                session()->flash('whatsapp_label', 'Kirim Pesan WA: Terima Kasih');
+            }
+        } elseif ($this->order->status === 'ready' && $oldStatus !== 'ready') {
+            $waUrl = LaundryWhatsapp::buildUrl($this->order, LaundryWhatsapp::TYPE_READY);
+            if ($waUrl) {
+                session()->flash('whatsapp_url', $waUrl);
+                session()->flash('whatsapp_label', 'Kirim Pesan WA: Pesanan Siap Dijemput');
+            }
+        } elseif ($this->order->payment_status === 'paid' && $oldPayment !== 'paid') {
+            $waUrl = LaundryWhatsapp::buildUrl($this->order, LaundryWhatsapp::TYPE_PAID);
+            if ($waUrl) {
+                session()->flash('whatsapp_url', $waUrl);
+                session()->flash('whatsapp_label', 'Kirim Pesan WA: Pembayaran Diterima (LUNAS)');
+            }
+        }
 
         session()->flash('message', 'Order ' . $this->order->order_code . ' berhasil diperbarui!');
         return redirect()->route('laundry.orders.show', $this->order->id);

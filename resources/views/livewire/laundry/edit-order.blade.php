@@ -1,4 +1,12 @@
-<div>
+<div
+    x-data="{
+        openWa(url) {
+            if (!url) return;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+    }"
+    @open-whatsapp.window="openWa($event.detail.url)"
+>
     <!-- Header -->
     <div class="flex items-center gap-4 mb-6">
         <a href="{{ route('laundry.orders.show', $order->id) }}" wire:navigate class="btn-icon bg-white shadow-sm hover:bg-slate-50 border border-slate-200 w-10 h-10 rounded-full flex items-center justify-center text-slate-600">
@@ -29,6 +37,29 @@
     <div class="mb-4 p-3 bg-red-50 border border-red-200 text-red-800 rounded-lg text-sm flex items-center gap-2">
         <span class="material-symbols-outlined text-red-600 text-base">error</span>
         {{ session('error') }}
+    </div>
+    @endif
+
+    @if ($whatsappRedirectUrl)
+    <div class="mb-6 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm border" style="background-color: #ecfdf5; border-color: #6ee7b7; color: #064e3b;">
+        <div class="flex items-center gap-2.5">
+            <span class="material-symbols-outlined" style="color: #059669;">chat</span>
+            <div>
+                <p class="text-sm font-bold" style="color: #064e3b;">{{ $whatsappRedirectLabel ?? 'Siap kirim pesan WhatsApp ke pelanggan' }}</p>
+                <p class="text-xs" style="color: #047857;">Jika WhatsApp tidak terbuka otomatis, klik tombol di samping.</p>
+            </div>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+            <a href="{{ $whatsappRedirectUrl }}" target="_blank" rel="noopener noreferrer"
+               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition-colors"
+               style="background-color: #059669; color: #ffffff;">
+                <span class="material-symbols-outlined text-sm">open_in_new</span>
+                Buka WhatsApp
+            </a>
+            <button type="button" wire:click="dismissWhatsappBanner" class="p-1.5 rounded-lg hover:bg-emerald-100" style="color: #047857;" title="Tutup">
+                <span class="material-symbols-outlined text-sm">close</span>
+            </button>
+        </div>
     </div>
     @endif
 

@@ -1,4 +1,13 @@
-<div>
+<div
+    x-data="{
+        openWa(url) {
+            if (!url) return;
+            window.open(url, '_blank', 'noopener,noreferrer');
+        }
+    }"
+    x-init="@if($whatsappRedirectUrl) $nextTick(() => openWa(@js($whatsappRedirectUrl))) @endif"
+    @open-whatsapp.window="openWa($event.detail.url)"
+>
     <!-- Header -->
     <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
         <div class="flex items-center gap-4">
@@ -54,6 +63,29 @@
         <div class="mb-6 p-4 bg-green-50 border border-green-200 text-green-800 rounded-lg flex items-center gap-2">
             <span class="material-symbols-outlined text-green-600">check_circle</span>
             <span class="text-sm font-medium">{{ session('message') }}</span>
+        </div>
+    @endif
+
+    @if ($whatsappRedirectUrl)
+        <div class="mb-6 p-4 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-sm border" style="background-color: #ecfdf5; border-color: #6ee7b7; color: #064e3b;">
+            <div class="flex items-center gap-2.5">
+                <span class="material-symbols-outlined" style="color: #059669;">chat</span>
+                <div>
+                    <p class="text-sm font-bold" style="color: #064e3b;">{{ $whatsappRedirectLabel ?? 'Siap kirim pesan WhatsApp ke pelanggan' }}</p>
+                    <p class="text-xs" style="color: #047857;">Jika WhatsApp tidak terbuka otomatis, klik tombol di samping.</p>
+                </div>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <a href="{{ $whatsappRedirectUrl }}" target="_blank" rel="noopener noreferrer"
+                   class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-bold shadow-sm transition-colors"
+                   style="background-color: #059669; color: #ffffff;">
+                    <span class="material-symbols-outlined text-sm">open_in_new</span>
+                    Buka WhatsApp
+                </a>
+                <button type="button" wire:click="dismissWhatsappBanner" class="p-1.5 rounded-lg hover:bg-emerald-100" style="color: #047857;" title="Tutup">
+                    <span class="material-symbols-outlined text-sm">close</span>
+                </button>
+            </div>
         </div>
     @endif
 
@@ -167,11 +199,11 @@
                 <div class="flex flex-wrap gap-3">
                     @php
                         $statusButtons = [
-                            'pending' => ['label' => 'Pending', 'activeBg' => 'bg-slate-800', 'activeBorder' => 'border-slate-800'],
-                            'processing' => ['label' => 'Processing', 'activeBg' => 'bg-blue-600', 'activeBorder' => 'border-blue-600'],
-                            'ready' => ['label' => 'Ready', 'activeBg' => 'bg-amber-500', 'activeBorder' => 'border-amber-500'],
-                            'completed' => ['label' => 'Completed', 'activeBg' => 'bg-green-600', 'activeBorder' => 'border-green-600'],
-                            'cancelled' => ['label' => 'Cancelled', 'activeBg' => 'bg-red-600', 'activeBorder' => 'border-red-600'],
+                            'pending'    => ['label' => 'Pending',    'bg' => '#1e293b'],
+                            'processing' => ['label' => 'Processing', 'bg' => '#2563eb'],
+                            'ready'      => ['label' => 'Ready',      'bg' => '#f59e0b'],
+                            'completed'  => ['label' => 'Completed',  'bg' => '#16a34a'],
+                            'cancelled'  => ['label' => 'Cancelled',  'bg' => '#dc2626'],
                         ];
                     @endphp
 
@@ -181,8 +213,9 @@
                             wire:loading.attr="disabled"
                             class="px-4 py-2 rounded-lg font-medium text-sm transition-colors border relative
                                 {{ $order->status === $statusKey
-                                    ? "{$btn['activeBg']} text-white {$btn['activeBorder']} shadow-md"
+                                    ? 'text-white shadow-md'
                                     : 'bg-white border-slate-300 text-slate-700 hover:bg-slate-50' }}"
+                            @if($order->status === $statusKey) style="background-color: {{ $btn['bg'] }}; border-color: {{ $btn['bg'] }}; color: #ffffff;" @endif
                         >
                             <span wire:loading.remove wire:target="updateStatus('{{ $statusKey }}')">{{ $btn['label'] }}</span>
                             <span wire:loading wire:target="updateStatus('{{ $statusKey }}')" class="inline-flex items-center gap-1">

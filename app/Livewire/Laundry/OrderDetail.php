@@ -3,6 +3,7 @@
 namespace App\Livewire\Laundry;
 
 use App\Models\LaundryOrder;
+use App\Support\LaundryWhatsapp;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Title;
@@ -17,12 +18,19 @@ class OrderDetail extends Component
 
     public LaundryOrder $order;
     public $photoAfter;
+    public ?string $whatsappRedirectUrl = null;
+    public ?string $whatsappRedirectLabel = null;
 
     public function mount($id)
     {
         $this->order = LaundryOrder::with(['items.service', 'promo'])
             ->where('user_id', Auth::id())
             ->findOrFail($id);
+
+        if (session()->has('whatsapp_url')) {
+            $this->whatsappRedirectUrl   = session('whatsapp_url');
+            $this->whatsappRedirectLabel = session('whatsapp_label', 'Kirim Notifikasi WhatsApp');
+        }
     }
 
     public function updateStatus($newStatus)
@@ -30,17 +38,47 @@ class OrderDetail extends Component
         if (in_array($newStatus, ['pending', 'processing', 'ready', 'completed', 'cancelled'])) {
             $this->order->update(['status' => $newStatus]);
             $this->order->refresh();
+            $this->order->load(['items.service', 'promo']);
             session()->flash('message', "Order status updated to $newStatus.");
+
+            if ($newStatus === 'ready') {
+                $this->triggerWhatsapp(LaundryWhatsapp::TYPE_READY, 'Kirim Pesan WA: Pesanan Siap Dijemput');
+            } elseif ($newStatus === 'completed') {
+                $this->triggerWhatsapp(LaundryWhatsapp::TYPE_COMPLETED, 'Kirim Pesan WA: Terima Kasih');
+            }
         }
     }
 
     public function updatePaymentStatus($newStatus)
     {
-         if (in_array($newStatus, ['paid', 'unpaid'])) {
+        if (in_array($newStatus, ['paid', 'unpaid'])) {
             $this->order->update(['payment_status' => $newStatus]);
             $this->order->refresh();
+            $this->order->load(['items.service', 'promo']);
             session()->flash('message', "Payment status updated to $newStatus.");
+
+            if ($newStatus === 'paid') {
+                $this->triggerWhatsapp(LaundryWhatsapp::TYPE_PAID, 'Kirim Pesan WA: Pembayaran Diterima (LUNAS)');
+            }
         }
+    }
+
+    private function triggerWhatsapp(string $type, string $label): void
+    {
+        $url = LaundryWhatsapp::buildUrl($this->order, $type);
+        if (!$url) {
+            return;
+        }
+
+        $this->whatsappRedirectUrl   = $url;
+        $this->whatsappRedirectLabel = $label;
+        $this->dispatch('open-whatsapp', url: $url);
+    }
+
+    public function dismissWhatsappBanner(): void
+    {
+        $this->whatsappRedirectUrl   = null;
+        $this->whatsappRedirectLabel = null;
     }
 
     public function uploadPhotoAfter()
@@ -58,64 +96,7 @@ class OrderDetail extends Component
 
     public function getWhatsappLink(): string
     {
-        if (!$this->order->customer_phone) return '#';
-
-        $phone = $this->order->customer_phone;
-        if (str_starts_with($phone, '0')) {
-            $phone = '62' . substr($phone, 1);
-        }
-
-        $order = $this->order;
-
-        // Fetch store info from settings (if available)
-        $setting = \App\Models\LaundryMerchantSetting::where('user_id', $order->user_id)->first();
-
-        // Build header
-        $header = "CLEAN LAB👟\n";
-        if ($setting && $setting->payment_notes) {
-            $header .= $setting->payment_notes . "\n";
-        }
-
-        // First item dates (use earliest date_in and latest date_estimated_done)
-        $items       = $order->items ?? collect([]);
-        $earliestIn  = $items->min('date_in');
-        $latestDone  = $items->max('date_estimated_done');
-        $dateIn      = $earliestIn  ? \Carbon\Carbon::parse($earliestIn)->translatedFormat('d F Y')  : '-';
-        $estDone     = $latestDone  ? \Carbon\Carbon::parse($latestDone)->translatedFormat('d F Y') : '-';
-
-        // Payment & order status labels
-        $paymentLabel = $order->payment_status === 'paid' ? 'LUNAS' : 'BELUM LUNAS';
-        $statusLabel  = strtoupper($order->status);
-
-        // Build item lines
-        $itemLines = '';
-        foreach ($items as $item) {
-            $qty      = (float) $item->qty;
-            $qtyLabel = ($qty == (int) $qty) ? (int) $qty : number_format($qty, 2);
-            $price    = $item->is_free ? 0 : (float) ($item->final_price ?? $item->item_subtotal ?? 0);
-            $name     = $item->service_name_snapshot;
-            $treatment = $item->treatment ? ' (' . $item->treatment . ')' : '';
-            $itemLines .= "* {$qtyLabel}x {$name}{$treatment} - Rp " . number_format($price, 0, ',', '.') . "\n";
-        }
-
-        $total = 'Rp ' . number_format((float) $order->total_amount, 0, ',', '.');
-
-        $trackingUrl = route('laundry.public.track', $order->tracking_code);
-
-        $text = $header
-            . "\nHalo Ka {$order->customer_name},\n"
-            . "Berikut adalah detail pesanan laundry Kakak di tempat kami:\n"
-            . "* No. Nota: #{$order->order_code}\n"
-            . "* Tgl Terima: {$dateIn}\n"
-            . "* Estimasi Selesai: {$estDone}\n"
-            . "\nDetail Pesanan:\n"
-            . $itemLines
-            . "* Total Tagihan: {$total}\n"
-            . "* Status Pembayaran: [{$paymentLabel}]\n"
-            . "* Status Pesanan: [{$statusLabel}]\n"
-            . "\n🔍 Cek status pesanan Kakak di sini:\n{$trackingUrl}";
-
-        return 'https://wa.me/' . $phone . '?text=' . urlencode($text);
+        return LaundryWhatsapp::buildUrl($this->order, LaundryWhatsapp::TYPE_DEFAULT) ?? '#';
     }
 
     public function deleteOrder()
